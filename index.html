@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Aggregated Fast Fashion – Rounded</title>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.3.2/papaparse.min.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; background: #f7f7f7; }
+    .card { background: #fff; padding: 1.5rem; border-radius: 12px; margin-bottom: 1.5rem;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+    table { width: 100%; border-collapse: collapse; margin-top: .5rem; }
+    th, td { padding: .4rem .5rem; border-bottom: 1px solid #eee; text-align: left; }
+    th { background: #f3f4f6; }
+  </style>
+</head>
+<body>
+  <h1 style="text-align:center;">True Cost of Fast Fashion</h1>
+
+  <div class="card">
+    <h2>Select Brand & Year</h2>
+    <label>Brand</label>
+    <select id="brandSelect" disabled><option>Loading…</option></select>
+    <label>Year</label>
+    <select id="yearSelect" disabled><option>Loading…</option></select>
+    <button id="showButton" onclick="fetchData()" disabled>Show Data</button>
+    <div id="status"></div>
+  </div>
+
+  <div class="card">
+    <h2>Results</h2>
+    <div id="result"><p>Select brand and year.</p></div>
+  </div>
+
+<script>
+let dataset = [];
+
+window.addEventListener("DOMContentLoaded", () => loadCsv());
+
+function setLoadingState(isLoading, msg) {
+  document.getElementById("status").textContent = msg;
+  document.getElementById("showButton").disabled = isLoading;
+  document.getElementById("brandSelect").disabled = isLoading;
+  document.getElementById("yearSelect").disabled = isLoading;
+}
+
+function loadCsv() {
+  setLoadingState(true, "Loading CSV…");
+  Papa.parse("true_cost_fast_fashion.csv", {
+    download: true,
+    header: true,
+    dynamicTyping: true,
+    skipEmptyLines: true,
+    complete: function(results) {
+      dataset = results.data || [];
+      populateDropdowns();
+      setLoadingState(false, "CSV loaded.");
+    }
+  });
+}
+
+function populateDropdowns() {
+  const brandSelect = document.getElementById("brandSelect");
+  const yearSelect = document.getElementById("yearSelect");
+
+  brandSelect.innerHTML = '<option value="">-- Select brand --</option>';
+  yearSelect.innerHTML = '<option value="">-- Select year --</option>';
+
+  [...new Set(dataset.map(r => r.Brand))].filter(Boolean).sort()
+    .forEach(b => brandSelect.innerHTML += `<option value="${b}">${b}</option>`);
+
+  [...new Set(dataset.map(r => r.Year))].filter(Boolean).sort()
+    .forEach(y => yearSelect.innerHTML += `<option value="${y}">${y}</option>`);
+}
+
+function formatNumber(n) {
+  return n.toLocaleString('en-US', { maximumFractionDigits: 0 });
+}
+
+function fetchData() {
+  const brand = document.getElementById("brandSelect").value;
+  const year = document.getElementById("yearSelect").value;
+  const resultEl = document.getElementById("result");
+
+  const rows = dataset.filter(r => String(r.Brand) === brand && String(r.Year) === year);
+
+  if (!rows.length) {
+    resultEl.innerHTML = '<p>No matching data.</p>';
+    return;
+  }
+
+  const fields = [
+    "Carbon_Emissions_tCO2e",
+    "Water_Usage_Million_Litres",
+    "Landfill_Waste_Tonnes",
+    "Sustainability_Score"
+  ];
+
+  const sums = {};
+  fields.forEach(field => {
+    let total = 0;
+    let found = false;
+    rows.forEach(row => {
+      let v = row[field];
+      if (typeof v === "string") {
+        v = v.replace(/,/g, "").trim();
+        v = parseFloat(v);
+      }
+      if (typeof v === "number" && !isNaN(v)) {
+        total += v;
+        found = true;
+      }
+    });
+    sums[field] = found ? total : null;
+  });
+
+  let html = `<div><strong>${brand} – ${year}</strong> (sum of ${rows.length} rows)</div>
+  <table><thead><tr><th>Metric</th><th>Sum</th></tr></thead><tbody>`;
+
+  fields.forEach(f => {
+    let val = sums[f];
+    val = val === null ? "—" : formatNumber(Math.round(val));
+    html += `<tr><td>${f}</td><td>${val}</td></tr>`;
+  });
+
+  html += "</tbody></table>";
+  resultEl.innerHTML = html;
+}
+</script>
+</body>
+</html>
